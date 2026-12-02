@@ -30,7 +30,7 @@ npm run test:mcp-local # calls the MCP tools against the local database
 
 ## Secrets
 Set only with `npx wrangler secret put <NAME>` or in the dashboard, never in this repo:
-`GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`.
+`GITHUB_CLIENT_SECRET` (the client id is public and lives in `wrangler.jsonc`).
 
 ## Admin (owner only)
 ```sh

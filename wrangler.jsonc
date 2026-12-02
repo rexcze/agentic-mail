@@ -11,7 +11,9 @@
   "vars": {
     "MAILBOX_ADDRESS": "agent@ai.jakubbittner.cz",
     "PUBLIC_URL": "https://agent-mail.rexcze.workers.dev",
-    "ALLOWED_GITHUB_ID": "91629878",
+    "OWNER_GITHUB_ID": "91629878",
+    // Public OAuth client id of the GitHub OAuth App (the client SECRET is a Worker secret)
+    "GITHUB_CLIENT_ID": "Ov23liok1yShYauCMUGH",
     "QUARANTINE_DAYS": "30"
   },
   "d1_databases": [
@@ -21,5 +23,5 @@
     { "binding": "BLOBS", "id": "15a6e15ab77b4b7598e2ec4982bd7140" },
     { "binding": "OAUTH_KV", "id": "217da3802adf407f90bbc2640cecc0c4" }
   ]
-  // Secrets (never in this file): GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET
+  // Secrets (never in this file): GITHUB_CLIENT_SECRET
 }

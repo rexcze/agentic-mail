@@ -1,5 +1,5 @@
 // The /authorize page of the OAuth server: per-client consent, then sign-in with GitHub.
-// Only the GitHub account whose numeric id is ALLOWED_GITHUB_ID can finish.
+// Only the GitHub account whose numeric id is OWNER_GITHUB_ID can finish.
 import {
   AuthorizationError,
   CimdFetchError,
@@ -110,7 +110,7 @@ async function callback(req: Request, env: Env): Promise<Response> {
   const user = (await userRes.json()) as { id?: number; login?: string };
   // The GitHub token is not needed after this point and is not stored anywhere.
 
-  if (!user.id || String(user.id) !== env.ALLOWED_GITHUB_ID) {
+  if (!user.id || String(user.id) !== env.OWNER_GITHUB_ID) {
     console.log(JSON.stringify({ event: "login_refused", github_id: user.id ?? null }));
     headers.set("Location", authorizationErrorRedirect(original, "access_denied"));
     return new Response(null, { status: 302, headers });
