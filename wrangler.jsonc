@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "agent-mail",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-20",
+  // global_fetch_strictly_public: the OAuth server fetches client metadata documents from client-supplied URLs
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "triggers": { "crons": ["17 3 * * *"] },
+  "vars": {
+    "MAILBOX_ADDRESS": "agent@ai.jakubbittner.cz",
+    "PUBLIC_URL": "https://agent-mail.rexcze.workers.dev",
+    "ALLOWED_GITHUB_ID": "91629878",
+    "QUARANTINE_DAYS": "30"
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "agent-mail", "database_id": "46582b00-6682-4f0a-aa0f-cf02870bce84", "migrations_dir": "migrations" }
+  ],
+  "kv_namespaces": [
+    { "binding": "BLOBS", "id": "15a6e15ab77b4b7598e2ec4982bd7140" },
+    { "binding": "OAUTH_KV", "id": "217da3802adf407f90bbc2640cecc0c4" }
+  ]
+  // Secrets (never in this file): GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET
+}
