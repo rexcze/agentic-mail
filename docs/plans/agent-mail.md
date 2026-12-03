@@ -1,6 +1,6 @@
 # Agent mail – plán
 
-Stav k 2. 12. 2026: **fáze 1 – kód hotový a lokálně otestovaný, čeká na nasazení.**
+Stav k 3. 12. 2026: **fáze 1 hotová a ověřená end-to-end.** Fáze 2 čeká na zadání.
 
 ## Cíl
 AI agent má vlastní adresu `agent@ai.jakubbittner.cz`, bez přístupu do Gmailu.
@@ -80,8 +80,14 @@ Odesílatel ──SMTP──▶ Cloudflare Email Routing (MX ai.jakubbittner.cz)
 - [x] MCP server + OAuth, lokální test nástrojů (karanténa nedostupná)
 - [x] DNS + Email Routing pro subdoménu
 - [x] D1 migrace na produkci, KV, workers.dev subdoména `rexcze`
-- [ ] Nasazení přes Workers Builds (Kuba propojí repo)
-- [ ] GitHub OAuth App + secrety (Kuba)
-- [ ] Pravidlo `agent@ai.jakubbittner.cz` → Worker
-- [ ] Připojit v Claude Desktop / Claude Code
-- [ ] E2E test: povolený odesílatel čitelný přes MCP, nepovolený ne
+- [x] Nasazení přes Workers Builds (push do `main` = deploy)
+- [x] GitHub OAuth App + secret `GITHUB_CLIENT_SECRET` (client id je veřejný, ve `wrangler.jsonc`)
+- [x] Pravidlo `agent@ai.jakubbittner.cz` → Worker
+- [x] Claude Desktop připojen (OAuth přes claude.ai CIMD klienta)
+- [x] E2E 2. 12.: mail z rexcze@gmail.com → inbox (dmarc=pass, 4 přílohy); agent ho vypsal, otevřel i stáhl přílohu
+- [x] E2E 3. 12.: mail z cizí adresy → quarantine („sender not on allowlist“), agent ho nevidí
+
+## Poznámky z nasazení
+- Consent stránka nesmí mít CSP `form-action 'self'`: prohlížeč pak zablokuje redirect na GitHub po POST.
+- V dashboardu zůstal nepoužívaný secret `ALLOWED_GITHUB_ID`; kód používá `OWNER_GITHUB_ID` z configu. Lze smazat.
+- Cloud prostředí Clauda nemá síťový přístup na `*.workers.dev`; ověřování jde přes Cloudflare API (D1, logy).
