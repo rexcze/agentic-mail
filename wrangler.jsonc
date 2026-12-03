@@ -5,12 +5,15 @@
   "compatibility_date": "2026-11-20",
   // global_fetch_strictly_public: the OAuth server fetches client metadata documents from client-supplied URLs
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
-  "workers_dev": true,
+  // Served only on the custom domain, where the zone's WAF rules apply (they cannot apply to workers.dev)
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "mcp.ai.jakubbittner.cz", "custom_domain": true }],
   "observability": { "enabled": true },
   "triggers": { "crons": ["17 3 * * *"] },
   "vars": {
     "MAILBOX_ADDRESS": "agent@ai.jakubbittner.cz",
-    "PUBLIC_URL": "https://agent-mail.rexcze.workers.dev",
+    "PUBLIC_URL": "https://mcp.ai.jakubbittner.cz",
     "OWNER_GITHUB_ID": "91629878",
     // Public OAuth client id of the GitHub OAuth App (the client SECRET is a Worker secret)
     "GITHUB_CLIENT_ID": "Ov23liok1yShYauCMUGH",
@@ -22,6 +25,11 @@
   "kv_namespaces": [
     { "binding": "BLOBS", "id": "15a6e15ab77b4b7598e2ec4982bd7140" },
     { "binding": "OAUTH_KV", "id": "217da3802adf407f90bbc2640cecc0c4" }
+  ],
+  // Per-IP limits, counted per Cloudflare location (approximate by design)
+  "ratelimits": [
+    { "name": "AUTH_LIMITER", "namespace_id": "7301", "simple": { "limit": 20, "period": 60 } },
+    { "name": "API_LIMITER", "namespace_id": "7302", "simple": { "limit": 120, "period": 60 } }
   ]
   // Secrets (never in this file): GITHUB_CLIENT_SECRET
 }
