@@ -13,8 +13,8 @@ Only mail from allowlisted senders that passes Cloudflare's DMARC check is visib
 else is quarantined and never reachable through MCP.
 
 ## Connect
-- Claude Desktop / claude.ai: Settings → Connectors → Add custom connector → `https://agent-mail.rexcze.workers.dev/mcp`
-- Claude Code: `claude mcp add --transport http agent-mail https://agent-mail.rexcze.workers.dev/mcp`
+- Claude Desktop / claude.ai: Settings → Connectors → Add custom connector → `https://mcp.ai.jakubbittner.cz/mcp`
+- Claude Code: `claude mcp add --transport http agent-mail https://mcp.ai.jakubbittner.cz/mcp`
 
 Sign-in goes through GitHub; only the owner's GitHub account is accepted.
 
@@ -46,4 +46,6 @@ npm run admin -- revoke-all    # kill switch: sign out every MCP client
 - Only the GitHub account `OWNER_GITHUB_ID` (in `wrangler.jsonc`) can sign in; `/mcp` also re-checks it on every request.
 - Read-only scope `mail:read`, quarantine never reachable from MCP.
 - Access tokens 1 h; refresh tokens expire after 14 days unused or 30 days total.
+- Served only on `mcp.ai.jakubbittner.cz` (workers.dev off). A zone WAF custom rule blocks every path except
+  `/mcp`, `/authorize`, `/callback`, `/oauth/token`, `/oauth/register` and `/.well-known/oauth-*`.
 - Per-IP rate limits (`AUTH_LIMITER`, `API_LIMITER`); login attempts, refused tokens and tool calls (name only) go to Workers Logs.

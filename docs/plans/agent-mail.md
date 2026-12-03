@@ -15,7 +15,7 @@ Fáze 1 = příjem a čtení přes MCP. Fáze 2 = odesílání (jen na allowlist
 | Šifrované výpisy | ukládají se beze změny, dešifruje agent lokálně, server heslo nikdy nemá |
 | Workers plán | **Free** |
 | R2 | není zapnuté → přílohy a původní .eml v **Workers KV** |
-| URL MCP | `https://agent-mail.rexcze.workers.dev/mcp` |
+| URL MCP | `https://mcp.ai.jakubbittner.cz/mcp` |
 | Secrety | zadává Kuba sám (dashboard nebo `wrangler secret put`), Claude je nevidí |
 | Hlavní doména | SPF `-all` + DMARC `p=reject` (nikdo za ni nesmí posílat) |
 | Retence | inbox bez limitu, karanténa 30 dní |
