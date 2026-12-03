@@ -118,16 +118,22 @@ export async function handleEmail(message: ForwardableEmailMessage, env: Env): P
   console.log(JSON.stringify({ event: "stored", id, folder: verdict.folder, reason: verdict.reason, size: raw.byteLength }));
 }
 
-/** Deletes quarantined mail older than QUARANTINE_DAYS, with its blobs. */
-export async function purgeQuarantine(env: Env): Promise<number> {
-  const days = Number(env.QUARANTINE_DAYS || "30");
-  const cutoff = new Date(Date.now() - days * 86_400_000).toISOString();
-  const old = await env.DB.prepare(
-    "SELECT id, raw_key FROM emails WHERE folder = 'quarantine' AND received_at < ? LIMIT 200"
-  )
-    .bind(cutoff)
-    .all<{ id: string; raw_key: string | null }>();
-  for (const row of old.results) {
+/** Deletes expired mail with its blobs: quarantine after QUARANTINE_DAYS, archive after ARCHIVE_DAYS. */
+export async function purgeExpired(env: Env): Promise<number> {
+  const cutoff = (days: string | undefined) => new Date(Date.now() - Number(days || "30") * 86_400_000).toISOString();
+  const rows = [
+    ...(
+      await env.DB.prepare("SELECT id, raw_key FROM emails WHERE folder = 'quarantine' AND received_at < ? LIMIT 200")
+        .bind(cutoff(env.QUARANTINE_DAYS))
+        .all<{ id: string; raw_key: string | null }>()
+    ).results,
+    ...(
+      await env.DB.prepare("SELECT id, raw_key FROM emails WHERE archived_at IS NOT NULL AND archived_at < ? LIMIT 200")
+        .bind(cutoff(env.ARCHIVE_DAYS))
+        .all<{ id: string; raw_key: string | null }>()
+    ).results,
+  ];
+  for (const row of rows) {
     const atts = await env.DB.prepare("SELECT kv_key FROM attachments WHERE email_id = ?")
       .bind(row.id)
       .all<{ kv_key: string | null }>();
@@ -138,6 +144,6 @@ export async function purgeQuarantine(env: Env): Promise<number> {
       env.DB.prepare("DELETE FROM emails WHERE id = ?").bind(row.id),
     ]);
   }
-  if (old.results.length) console.log(JSON.stringify({ event: "purged", count: old.results.length }));
-  return old.results.length;
+  if (rows.length) console.log(JSON.stringify({ event: "purged", count: rows.length }));
+  return rows.length;
 }

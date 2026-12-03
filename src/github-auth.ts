@@ -31,7 +31,7 @@ function consentPage(d: ConsentDescription, handle: string, mailbox: string): st
     ? `Published by <strong>${escape(d.clientDomain)}</strong>.`
     : "This app registered itself; its name is not verified.";
   const scopes = d.scope.map((s) => `<input type="hidden" name="scope" value="${escape(s)}">`).join("");
-  return `<h1>Allow ${name} to read ${escape(mailbox)}?</h1>
+  return `<h1>Allow ${name} to read and archive mail in ${escape(mailbox)}?</h1>
 <p>${origin} Access will be sent to <strong>${escape(d.redirectHost)}</strong>.</p>
 ${d.redirectIsLoopback ? '<p class="warn"><strong>This sends access to an app on your computer.</strong> Continue only if you just started connecting it yourself.</p>' : ""}
 <p>Next you will sign in with GitHub. Only the mailbox owner's account is accepted.</p>

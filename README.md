@@ -36,6 +36,9 @@ Set only with `npx wrangler secret put <NAME>` or in the dashboard, never in thi
 ```sh
 npm run admin -- quarantine
 npm run admin -- release <id>
+npm run admin -- archived
+npm run admin -- unarchive <id>
+npm run admin -- delete <id>   # permanent; agent has no delete tool
 npm run admin -- allow someone@example.com "note"
 npm run admin -- allowlist
 npm run admin -- connections   # signed-in MCP clients
@@ -44,7 +47,9 @@ npm run admin -- revoke-all    # kill switch: sign out every MCP client
 
 ## Security
 - Only the GitHub account `OWNER_GITHUB_ID` (in `wrangler.jsonc`) can sign in; `/mcp` also re-checks it on every request.
-- Read-only scope `mail:read`, quarantine never reachable from MCP.
+- Scopes `mail:read` and `mail:archive`. The only write the agent has is `archive_email` (sets `archived_at`; ids go to
+  Workers Logs). It cannot delete or unarchive. Archived mail is hidden from `list_emails` by default and the daily
+  cron deletes it 30 days after archiving (`ARCHIVE_DAYS`). Quarantine is never reachable from MCP.
 - Access tokens 1 h; refresh tokens expire after 14 days unused or 30 days total.
 - Served only on `mcp.ai.jakubbittner.cz` (workers.dev off). A zone WAF custom rule blocks every path except
   `/mcp`, `/authorize`, `/callback`, `/oauth/token`, `/oauth/register` and `/.well-known/oauth-*`.

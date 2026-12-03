@@ -41,9 +41,9 @@ Odesílatel ──SMTP──▶ Cloudflare Email Routing (MX ai.jakubbittner.cz)
        /oauth/token, /oauth/register (DCR), CIMD, discovery
        /mcp        jen s platným access tokenem (scope mail:read)
      MCP (agents createMcpHandler, @modelcontextprotocol/server 2.4)  src/mcp.ts
-       list_emails, read_email, get_attachment
+       list_emails (archiv skrytý, `archive: include|only`), read_email, get_attachment, archive_email (scope mail:archive)
        všechny dotazy natvrdo WHERE folder='inbox'; obsah obalený <untrusted-email-content>
-   Worker agent-mail  scheduled()  denně 03:17 UTC: smaže karanténu starší 30 dní
+   Worker agent-mail  scheduled()  denně 03:17 UTC: smaže karanténu starší 30 dní a archiv starší 30 dní od archivace
 ```
 
 ### Úložiště
@@ -52,7 +52,7 @@ Odesílatel ──SMTP──▶ Cloudflare Email Routing (MX ai.jakubbittner.cz)
 - **KV** `agent-mail-oauth`: stav OAuth (tokeny jen jako hashe, props šifrované).
 
 ### Správa (jen Kuba, přes vlastní wrangler login)
-`npm run admin -- quarantine | release <id> | delete <id> | allow <adresa|@doména> | disallow … | allowlist`
+`npm run admin -- quarantine | release <id> | archived | unarchive <id> | delete <id> (trvale, i KV) | allow <adresa|@doména> | disallow … | allowlist`
 
 ## DNS (stav po změnách 2. 12. 2026)
 - `jakubbittner.cz` TXT `v=spf1 -all` (přidal Kuba)
