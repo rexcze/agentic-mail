@@ -2,7 +2,7 @@ import OAuthProvider from "@cloudflare/workers-oauth-provider";
 import { createMcpHandler } from "agents/mcp/server";
 import type { AuthProps, Env } from "./env";
 import { authHandler } from "./github-auth";
-import { handleEmail, purgeQuarantine } from "./ingest";
+import { handleEmail, purgeExpired } from "./ingest";
 import { createServer } from "./mcp";
 
 // /mcp is reachable only with a valid OAuth access token; OAuthProvider rejects everything else
@@ -17,7 +17,8 @@ const mcpApi = {
       return new Response("Forbidden", { status: 403 });
     }
     await auditToolCall(request, props);
-    return createMcpHandler(() => createServer(env), { route: "/mcp" })(request, env, ctx);
+    const scopes = (ctx as ExecutionContext & { auth?: { scope?: string[] } }).auth?.scope ?? [];
+    return createMcpHandler(() => createServer(env, scopes), { route: "/mcp" })(request, env, ctx);
   },
 };
 
@@ -69,8 +70,10 @@ const getProvider = (env: Env) =>
   tokenEndpoint: "/oauth/token",
   clientRegistrationEndpoint: "/oauth/register",
   clientIdMetadataDocumentEnabled: true,
-  scopesSupported: ["mail:read"],
-  requiredScopes: ["mail:read"],
+  // mail:archive is the only write: it sets archived_at on a message. There is no delete scope
+  // because the agent cannot delete anything.
+  scopesSupported: ["mail:read", "mail:archive"],
+  requiredScopes: ["mail:read", "mail:archive"],
   accessTokenTTL: 3600,
   // A connection that goes unused for 14 days expires; an active one lasts at most 30 days
   // before the owner signs in with GitHub again.
@@ -93,6 +96,6 @@ export default {
   },
   email: (message, env) => handleEmail(message, env),
   scheduled: async (_controller, env) => {
-    await purgeQuarantine(env);
+    await purgeExpired(env);
   },
 } satisfies ExportedHandler<Env>;

@@ -12,6 +12,7 @@ export interface Env {
   PUBLIC_URL: string; // https://mcp.ai.jakubbittner.cz
   OWNER_GITHUB_ID: string; // numeric GitHub user id allowed to sign in
   QUARANTINE_DAYS: string;
+  ARCHIVE_DAYS: string; // archived mail is deleted this many days after archiving
 
   GITHUB_CLIENT_ID: string; // public OAuth App id
 

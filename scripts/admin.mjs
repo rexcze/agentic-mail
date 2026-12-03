@@ -4,7 +4,9 @@
 //
 //   npm run admin -- quarantine            list quarantined mail (sender, subject, reason only)
 //   npm run admin -- release <id>          move one quarantined message to the inbox
-//   npm run admin -- delete <id>           delete one message from the database
+//   npm run admin -- archived              list archived mail (auto-deleted 30 days after archiving)
+//   npm run admin -- unarchive <id>        put an archived message back in the inbox view
+//   npm run admin -- delete <id>           permanently delete one message (D1 rows and KV blobs)
 //   npm run admin -- allow <address|@domain> [note]
 //   npm run admin -- disallow <address|@domain>
 //   npm run admin -- allowlist             show the allowlist
@@ -59,11 +61,35 @@ switch (cmd) {
     sql(`UPDATE emails SET folder='inbox', quarantine_reason=NULL WHERE id=${q(arg)} AND folder='quarantine'`);
     console.log("released", arg);
     break;
-  case "delete":
-    if (!ID.test(arg ?? "")) fail("usage: delete <id>");
-    sql(`DELETE FROM attachments WHERE email_id=${q(arg)}; DELETE FROM emails WHERE id=${q(arg)}`);
-    console.log("deleted from D1 (blobs are left in KV; remove with wrangler kv key delete if needed)", arg);
+  case "archived":
+    console.table(
+      sql(
+        "SELECT id, archived_at, from_address, substr(subject,1,60) AS subject FROM emails WHERE archived_at IS NOT NULL ORDER BY archived_at DESC LIMIT 100"
+      )
+    );
     break;
+  case "unarchive":
+    if (!ID.test(arg ?? "")) fail("usage: unarchive <id>");
+    sql(`UPDATE emails SET archived_at=NULL WHERE id=${q(arg)} AND folder='inbox'`);
+    console.log("unarchived", arg);
+    break;
+  case "delete": {
+    if (!ID.test(arg ?? "")) fail("usage: delete <id>");
+    const keys = [
+      ...sql(`SELECT raw_key AS k FROM emails WHERE id=${q(arg)}`),
+      ...sql(`SELECT kv_key AS k FROM attachments WHERE email_id=${q(arg)}`),
+    ]
+      .map((r) => r.k)
+      .filter(Boolean);
+    for (const k of keys) {
+      execFileSync("npx", ["wrangler", "kv", "key", "delete", k, "--binding", "BLOBS", local ? "--local" : "--remote"], {
+        stdio: ["ignore", "ignore", "inherit"],
+      });
+    }
+    sql(`DELETE FROM attachments WHERE email_id=${q(arg)}; DELETE FROM emails WHERE id=${q(arg)}`);
+    console.log(`deleted ${arg} (D1 rows and ${keys.length} KV blobs)`);
+    break;
+  }
   case "allow": {
     const p = (arg ?? "").toLowerCase();
     if (!PATTERN.test(p)) fail("usage: allow <user@example.com | @example.com> [note]");
@@ -105,6 +131,6 @@ switch (cmd) {
   }
   default:
     fail(
-      "commands: quarantine | release <id> | delete <id> | allow <pattern> [note] | disallow <pattern> | allowlist | connections | revoke-all"
+      "commands: quarantine | release <id> | archived | unarchive <id> | delete <id> | allow <pattern> [note] | disallow <pattern> | allowlist | connections | revoke-all"
     );
 }

@@ -5,7 +5,7 @@ import { createMcpHandler } from "agents/mcp/server";
 import { createServer } from "../src/mcp";
 
 const { env, dispose } = await getPlatformProxy<any>({ configPath: "wrangler.jsonc" });
-const handler = createMcpHandler(() => createServer(env), { route: "/mcp" });
+const handler = createMcpHandler(() => createServer(env, ["mail:read", "mail:archive"]), { route: "/mcp" });
 let n = 0;
 async function rpc(method: string, params: unknown = {}) {
   const res = await handler.fetch(
@@ -35,4 +35,13 @@ for (const a of att.results as any[]) {
   console.log(`ATTACHMENT ${a.folder}:`, r.result.isError ? "ERROR " + r.result.content[0].text : r.result.content[0].text);
 }
 console.log("listed ids", ids.length);
+if (ids[0]) {
+  console.log("ARCHIVE", (await rpc("tools/call", { name: "archive_email", arguments: { ids: [ids[0]] } })).result.content[0].text);
+  console.log("ARCHIVE again", (await rpc("tools/call", { name: "archive_email", arguments: { ids: [ids[0]] } })).result.content[0].text);
+  const def = (await rpc("tools/call", { name: "list_emails", arguments: {} })).result.content[0].text;
+  console.log("hidden by default:", !def.includes(ids[0]));
+  const only = (await rpc("tools/call", { name: "list_emails", arguments: { archive: "only" } })).result.content[0].text;
+  console.log("shown with archive=only:", only.includes(ids[0]));
+  console.log("read archived:", (await rpc("tools/call", { name: "read_email", arguments: { id: ids[0] } })).result.isError ? "ERROR" : "OK");
+}
 await dispose();

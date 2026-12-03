@@ -17,7 +17,8 @@
     "OWNER_GITHUB_ID": "91629878",
     // Public OAuth client id of the GitHub OAuth App (the client SECRET is a Worker secret)
     "GITHUB_CLIENT_ID": "Ov23liok1yShYauCMUGH",
-    "QUARANTINE_DAYS": "30"
+    "QUARANTINE_DAYS": "30",
+    "ARCHIVE_DAYS": "30"
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "agent-mail", "database_id": "46582b00-6682-4f0a-aa0f-cf02870bce84", "migrations_dir": "migrations" }
