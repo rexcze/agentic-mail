@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for AI coding agents working in this repo. See README.md for the full overview and docs/plans/agent-mail.md for the design.
+Guidance for AI coding agents working in this repo. See README.md for the design, limits and setup; docs/plans/agent-mail.md holds historical decisions and phase 2 notes.
 
 ## What this is
 Cloudflare Worker (`src/index.ts`) with an Email handler (`src/ingest.ts`), a daily cron, and an OAuth-protected MCP server (`src/mcp.ts`). Storage: D1 (`migrations/`) and KV. Deploy = push to `main` (Workers Builds).

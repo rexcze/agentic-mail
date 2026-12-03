@@ -1,16 +1,79 @@
 # agentic-mail
 
-A private mailbox (`agent@ai.jakubbittner.cz`) for an AI agent, built on Cloudflare Email Routing,
-an Email Worker, D1 and KV, with an OAuth-protected remote MCP server. The agent never gets access
-to the owner's Gmail. See [docs/plans/agent-mail.md](docs/plans/agent-mail.md) for the design.
+A private, receive-only mailbox for an AI agent: Cloudflare Email Routing → Worker → D1/KV, read through an
+OAuth-protected remote [MCP](https://modelcontextprotocol.io) server. The agent gets its own address and never touches your real inbox.
 
-## MCP tools
-- `list_emails` – newest first, paging with `before_id`, optional `unread_only`
-- `read_email` – headers, plain-text body, attachment list
-- `get_attachment` – one attachment as a base64 resource (max 10 MB)
+## The problem
+You want an AI agent (Claude Desktop, Claude Code, …) to read mail that is meant for it: receipts, tickets, reports, documents
+you forward to it. Giving it access to your own Gmail is a bad trade, because it then sees everything, and any
+email can carry prompt-injection text aimed at the agent. A dedicated address solves the first part, but then anyone on the
+internet can write to it, so the mailbox itself becomes an attack surface.
 
-Only mail from allowlisted senders that passes Cloudflare's DMARC check is visible. Everything
-else is quarantined and never reachable through MCP.
+## The solution
+A dedicated address (for example `agent@ai.example.com`) on a domain you control. Incoming mail is classified when it arrives:
+
+- From an **allowlisted sender and authenticated (DMARC pass)** → `inbox`, visible to the agent.
+- Anything else → `quarantine`, which the agent can never reach. Only the owner can review or release it.
+
+The agent talks to the mailbox over MCP and signs in through GitHub OAuth. Only the owner's GitHub account is accepted.
+
+## What you get
+- **Isolation:** the agent sees only the mail you allowed, not your personal mailbox.
+- **Spoof resistance:** inbox requires an allowlisted `From`, a DMARC pass verified by Cloudflare, and a matching envelope sender domain.
+- **Prompt-injection hygiene:** every piece of email content is wrapped in `<untrusted-email-content>` and flagged as untrusted for the model.
+- **Minimal agent powers:** read, fetch attachments, archive. No send, no delete, no unarchive (these stay with the owner's admin CLI).
+- **Cheap to run:** fits the Cloudflare Workers Free plan. No servers, no R2 needed.
+- **Nothing lost:** the raw `.eml` is stored in KV before parsing, so a parsing failure does not lose the message.
+
+## Limitations
+- **Receive-only.** There is no sending. Replies from the agent are not supported.
+- **Single owner.** One GitHub account, one mailbox address. It is not a multi-user product.
+- **Allowlist by sender is only as strong as DMARC.** DMARC verifies the domain, not the mailbox. For `@gmail.com` that is enough,
+  but for a domain-wide entry (`@company.example`) anyone who can send as that domain passes.
+- **Workers Free limits:** 10 ms CPU per message, so very large or complex messages may fail to parse (the raw message is still kept);
+  KV allows 1000 writes per day and 25 MiB per value. Attachments over 25 MiB are not stored, and `get_attachment` returns at most 10 MB.
+- **Text only.** The agent sees the plain-text body, not HTML rendering or remote images.
+- **Encrypted files** (password-protected PDF, ZIP, Office) are stored unchanged and flagged; the agent has to decrypt them locally.
+- **Quarantine is not a spam filter.** It keeps unknown senders away from the agent; it does not stop them from filling storage.
+  Quarantine is purged after 30 days (`QUARANTINE_DAYS`) and archived mail after 30 days (`ARCHIVE_DAYS`).
+- **Prompt injection is mitigated, not eliminated.** Allowlisted senders can still send text that tries to steer the agent.
+- **IP allowlisting is impossible** for hosted clients such as claude.ai, because they call from the provider's servers, so protection
+  rests on OAuth, a WAF path rule and rate limits.
+
+## How it works
+```mermaid
+flowchart TD
+  S[Sender] -->|SMTP| ER[Cloudflare Email Routing]
+  ER -->|route agent@ address| W[Worker: email handler]
+  W --> RAW[(KV: raw .eml)]
+  W --> C{allowlisted From AND dmarc=pass AND envelope domain matches?}
+  C -->|yes| IN[(D1: folder = inbox)]
+  C -->|no| Q[(D1: folder = quarantine)]
+  W --> ATT[(KV: attachments)]
+  A[AI agent / MCP client] -->|OAuth via GitHub, owner only| M[Worker: OAuth + MCP /mcp]
+  M -->|WHERE folder = inbox only| IN
+  M --> ATT
+  CRON[Daily cron 03:17 UTC] -->|purge old quarantine and archive| Q
+```
+
+**Ingest** (`src/ingest.ts`, `src/sender.ts`): reject any recipient other than the mailbox address; store the raw message in KV first;
+parse it with `postal-mime`; classify it by the rule above using the first `Authentication-Results` header added by `mx.cloudflare.net`;
+write metadata and text to D1 and attachments to KV; detect password-protected attachments. The handler executes, forwards and answers nothing,
+and logs metadata only.
+
+**MCP server** (`src/index.ts`, `src/github-auth.ts`, `src/mcp.ts`): built on `@cloudflare/workers-oauth-provider` and `agents`.
+`/authorize` shows a per-client consent page and then GitHub login; `/callback` admits only `OWNER_GITHUB_ID` and does not store the GitHub token;
+`/mcp` needs a valid access token and re-checks the owner on every request. Every query is hard-coded to `folder = 'inbox'`.
+
+**Storage:** D1 holds `emails`, `attachments` and `allowlist` (see `migrations/`). KV `BLOBS` holds raw messages and attachments, and KV `OAUTH_KV` holds OAuth state (tokens only as hashes).
+
+**Cron** (daily): deletes quarantine older than `QUARANTINE_DAYS` and archived mail older than `ARCHIVE_DAYS` after archiving.
+
+### MCP tools
+- `list_emails`: newest first, paging with `before_id`, optional `unread_only`, `archive: exclude|include|only`
+- `read_email`: headers (with `sender_authenticated`), plain-text body, attachment list
+- `get_attachment`: one attachment as a base64 resource (max 10 MB)
+- `archive_email`: hides a message; it is deleted automatically after 30 days. Needs scope `mail:archive`.
 
 ## Run your own
 This repo is configured for one deployment (the author's). To run your own copy:
@@ -60,13 +123,13 @@ npm run admin -- revoke-all    # kill switch: sign out every MCP client
 
 ## Security
 - Only the GitHub account `OWNER_GITHUB_ID` (in `wrangler.jsonc`) can sign in; `/mcp` also re-checks it on every request.
-- Scopes `mail:read` and `mail:archive`. The only write the agent has is `archive_email` (sets `archived_at`; ids go to
-  Workers Logs). It cannot delete or unarchive. Archived mail is hidden from `list_emails` by default and the daily
-  cron deletes it 30 days after archiving (`ARCHIVE_DAYS`). Quarantine is never reachable from MCP.
-- Access tokens 1 h; refresh tokens expire after 14 days unused or 30 days total.
-- Served only on `mcp.ai.jakubbittner.cz` (workers.dev off). A zone WAF custom rule blocks every path except
+- Scopes `mail:read` and `mail:archive`. The only write the agent has is `archive_email` (sets `archived_at`; ids go to Workers Logs).
+  Quarantine is never reachable from MCP.
+- Access tokens last 1 h; refresh tokens expire after 14 days unused or 30 days total.
+- Served only on a custom domain (workers.dev off, preview URLs off), where zone WAF rules apply. The recommended rule blocks every path except
   `/mcp`, `/authorize`, `/callback`, `/oauth/token`, `/oauth/register` and `/.well-known/oauth-*`.
 - Per-IP rate limits (`AUTH_LIMITER`, `API_LIMITER`); login attempts, refused tokens and tool calls (name only) go to Workers Logs.
+- Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
 ## License
 [MIT](LICENSE)
