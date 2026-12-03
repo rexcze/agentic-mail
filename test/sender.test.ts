@@ -26,8 +26,8 @@ describe("readAuthResults", () => {
 
 describe("isAllowlisted", () => {
   it("matches exact addresses case-insensitively", () => {
-    expect(isAllowlisted("RexCze@Gmail.com", ["rexcze@gmail.com"])).toBe(true);
-    expect(isAllowlisted("other@gmail.com", ["rexcze@gmail.com"])).toBe(false);
+    expect(isAllowlisted("Owner@Example.com", ["owner@example.com"])).toBe(true);
+    expect(isAllowlisted("other@example.com", ["owner@example.com"])).toBe(false);
   });
   it("matches domain entries but not lookalikes", () => {
     expect(isAllowlisted("a@bank.cz", ["@bank.cz"])).toBe(true);
@@ -37,9 +37,9 @@ describe("isAllowlisted", () => {
 });
 
 describe("classify", () => {
-  const allowlist = ["rexcze@gmail.com"];
+  const allowlist = ["owner@example.com"];
   it("puts authenticated allowlisted mail in the inbox", () => {
-    expect(classify({ fromAddress: "rexcze@gmail.com", envelopeFrom: "rexcze@gmail.com", auth: pass, allowlist }).folder).toBe("inbox");
+    expect(classify({ fromAddress: "owner@example.com", envelopeFrom: "owner@example.com", auth: pass, allowlist }).folder).toBe("inbox");
   });
   it("quarantines unknown senders", () => {
     expect(classify({ fromAddress: "x@spam.com", envelopeFrom: "x@spam.com", auth: pass, allowlist })).toEqual({
@@ -49,13 +49,13 @@ describe("classify", () => {
   });
   it("quarantines a spoofed allowlisted address (dmarc fail)", () => {
     const auth = readAuthResults(cf("mx.cloudflare.net; spf=fail; dkim=none; dmarc=fail"));
-    expect(classify({ fromAddress: "rexcze@gmail.com", envelopeFrom: "a@evil.com", auth, allowlist }).folder).toBe("quarantine");
+    expect(classify({ fromAddress: "owner@example.com", envelopeFrom: "a@evil.com", auth, allowlist }).folder).toBe("quarantine");
   });
   it("quarantines when Cloudflare's result is missing", () => {
     const auth = readAuthResults([]);
-    expect(classify({ fromAddress: "rexcze@gmail.com", envelopeFrom: "rexcze@gmail.com", auth, allowlist }).folder).toBe("quarantine");
+    expect(classify({ fromAddress: "owner@example.com", envelopeFrom: "owner@example.com", auth, allowlist }).folder).toBe("quarantine");
   });
   it("quarantines when the envelope domain differs", () => {
-    expect(classify({ fromAddress: "rexcze@gmail.com", envelopeFrom: "bounce@evil.com", auth: pass, allowlist }).folder).toBe("quarantine");
+    expect(classify({ fromAddress: "owner@example.com", envelopeFrom: "bounce@evil.com", auth: pass, allowlist }).folder).toBe("quarantine");
   });
 });

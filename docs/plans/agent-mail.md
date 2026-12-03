@@ -11,7 +11,7 @@ Fáze 1 = příjem a čtení přes MCP. Fáze 2 = odesílání (jen na allowlist
 |---|---|
 | MCP klient | Claude Desktop (primárně) i Claude Code → **OAuth** (Desktop custom connector OAuth vyžaduje) |
 | Neznámí odesílatelé | **Karanténa**, kterou MCP nevidí; automatické mazání po 30 dnech |
-| Allowlist | zatím jen `rexcze@gmail.com` |
+| Allowlist | zatím jen `owner@example.com` |
 | Šifrované výpisy | ukládají se beze změny, dešifruje agent lokálně, server heslo nikdy nemá |
 | Workers plán | **Free** |
 | R2 | není zapnuté → přílohy a původní .eml v **Workers KV** |
@@ -37,7 +37,7 @@ Odesílatel ──SMTP──▶ Cloudflare Email Routing (MX ai.jakubbittner.cz)
    Worker agent-mail  fetch()   src/index.ts
      OAuthProvider (@cloudflare/workers-oauth-provider 1.4)
        /authorize  consent stránka (per klient, nejde zarámovat ani podvrhnout) → GitHub login
-       /callback   pustí jen GitHub id 91629878 (rexcze), GitHub token se neukládá
+       /callback   pustí jen GitHub id z `OWNER_GITHUB_ID` (config), GitHub token se neukládá
        /oauth/token, /oauth/register (DCR), CIMD, discovery
        /mcp        jen s platným access tokenem (scope mail:read)
      MCP (agents createMcpHandler, @modelcontextprotocol/server 2.4)  src/mcp.ts
@@ -69,7 +69,7 @@ Odesílatel ──SMTP──▶ Cloudflare Email Routing (MX ai.jakubbittner.cz)
 
 ## Fáze 2 – co říká dokumentace (ověřeno 2. 12. 2026)
 - Odesílání na **ověřené cílové adresy** (Email Routing → Destination addresses) je zdarma na každém plánu
-  a nepočítá se do kvót. Ověření `rexcze@gmail.com` tedy pokryje allowlist bez Workers Paid.
+  a nepočítá se do kvót. Ověření `owner@example.com` tedy pokryje allowlist bez Workers Paid.
 - Odesílání na cizí adresy: onboarding domény do Email Sending (Workers Paid), přidá `cf-bounce` MX/SPF/DKIM.
 - `send_email` binding + kontrola allowlistu v kódu (dvojitá pojistka).
 
@@ -79,12 +79,12 @@ Odesílatel ──SMTP──▶ Cloudflare Email Routing (MX ai.jakubbittner.cz)
 - [x] Worker + D1 + KV, unit testy (17), lokální simulace e-mailů (inbox / spoof / neznámý / jiný příjemce)
 - [x] MCP server + OAuth, lokální test nástrojů (karanténa nedostupná)
 - [x] DNS + Email Routing pro subdoménu
-- [x] D1 migrace na produkci, KV, workers.dev subdoména `rexcze`
+- [x] D1 migrace na produkci, KV, workers.dev subdoména
 - [x] Nasazení přes Workers Builds (push do `main` = deploy)
 - [x] GitHub OAuth App + secret `GITHUB_CLIENT_SECRET` (client id je veřejný, ve `wrangler.jsonc`)
 - [x] Pravidlo `agent@ai.jakubbittner.cz` → Worker
 - [x] Claude Desktop připojen (OAuth přes claude.ai CIMD klienta)
-- [x] E2E 2. 12.: mail z rexcze@gmail.com → inbox (dmarc=pass, 4 přílohy); agent ho vypsal, otevřel i stáhl přílohu
+- [x] E2E 2. 12.: mail z owner@example.com → inbox (dmarc=pass, 4 přílohy); agent ho vypsal, otevřel i stáhl přílohu
 - [x] E2E 3. 12.: mail z cizí adresy → quarantine („sender not on allowlist“), agent ho nevidí
 
 ## Poznámky z nasazení

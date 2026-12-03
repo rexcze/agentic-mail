@@ -1,8 +1,8 @@
 {
   "name": "agentic-mail",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "A private mailbox for an AI agent on Cloudflare Email Routing, Workers, D1 and KV, exposed through an OAuth-protected MCP server",
+  "private": true,
   "scripts": {
     "test": "vitest run",
     "admin": "node scripts/admin.mjs",
@@ -16,9 +16,9 @@
     "type": "git",
     "url": "git+https://github.com/rexcze/agentic-mail.git"
   },
-  "keywords": [],
+  "keywords": ["mcp", "cloudflare-workers", "email", "ai-agent"],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "bugs": {
     "url": "https://github.com/rexcze/agentic-mail/issues"
   },
