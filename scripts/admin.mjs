@@ -8,8 +8,13 @@
 //   npm run admin -- allow <address|@domain> [note]
 //   npm run admin -- disallow <address|@domain>
 //   npm run admin -- allowlist             show the allowlist
+//   npm run admin -- connections           list signed-in MCP connections (OAuth grants)
+//   npm run admin -- revoke-all            sign out every MCP client at once (kill switch)
 //   Add --local to any command to use the local wrangler dev database instead.
 import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const args = process.argv.slice(2);
 const local = args.includes("--local");
@@ -26,6 +31,15 @@ function sql(command) {
   );
   return JSON.parse(out)[0].results;
 }
+// OAuth grants and tokens live in the OAUTH_KV namespace under grant:<userId>:… and token:<userId>:…
+function kv(args) {
+  return execFileSync("npx", ["wrangler", "kv", ...args, "--binding", "OAUTH_KV", local ? "--local" : "--remote"], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+}
+const kvKeys = (prefix) => JSON.parse(kv(["key", "list", "--prefix", prefix])).map((k) => k.name);
+
 const q = (s) => `'${s.replace(/'/g, "''")}'`;
 const fail = (m) => {
   console.error(m);
@@ -67,6 +81,30 @@ switch (cmd) {
   case "allowlist":
     console.table(sql("SELECT pattern, note, added_at FROM allowlist ORDER BY pattern"));
     break;
+  case "connections": {
+    const grants = kvKeys("grant:");
+    console.log(grants.length ? grants.join("\n") : "no active connections");
+    break;
+  }
+  case "revoke-all": {
+    const keys = [...kvKeys("grant:"), ...kvKeys("token:")];
+    if (!keys.length) {
+      console.log("nothing to revoke");
+      break;
+    }
+    const dir = mkdtempSync(join(tmpdir(), "agent-mail-"));
+    const file = join(dir, "keys.json");
+    writeFileSync(file, JSON.stringify(keys));
+    try {
+      kv(["bulk", "delete", file, "--force"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    console.log(`revoked ${keys.length} keys; every MCP client must sign in again`);
+    break;
+  }
   default:
-    fail("commands: quarantine | release <id> | delete <id> | allow <pattern> [note] | disallow <pattern> | allowlist");
+    fail(
+      "commands: quarantine | release <id> | delete <id> | allow <pattern> [note] | disallow <pattern> | allowlist | connections | revoke-all"
+    );
 }

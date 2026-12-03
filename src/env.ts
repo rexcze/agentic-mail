@@ -5,6 +5,8 @@ export interface Env {
   BLOBS: KVNamespace; // raw .eml and attachments
   OAUTH_KV: KVNamespace; // used by @cloudflare/workers-oauth-provider
   OAUTH_PROVIDER: OAuthHelpers; // injected by OAuthProvider
+  AUTH_LIMITER?: RateLimit; // per-IP limit on the token-less OAuth endpoints
+  API_LIMITER?: RateLimit; // per-IP limit on everything else, /mcp included
 
   MAILBOX_ADDRESS: string; // agent@ai.jakubbittner.cz
   PUBLIC_URL: string; // https://agent-mail.<subdomain>.workers.dev

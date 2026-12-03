@@ -22,6 +22,11 @@
   "kv_namespaces": [
     { "binding": "BLOBS", "id": "15a6e15ab77b4b7598e2ec4982bd7140" },
     { "binding": "OAUTH_KV", "id": "217da3802adf407f90bbc2640cecc0c4" }
+  ],
+  // Per-IP limits, counted per Cloudflare location (approximate by design)
+  "ratelimits": [
+    { "name": "AUTH_LIMITER", "namespace_id": "7301", "simple": { "limit": 20, "period": 60 } },
+    { "name": "API_LIMITER", "namespace_id": "7302", "simple": { "limit": 120, "period": 60 } }
   ]
   // Secrets (never in this file): GITHUB_CLIENT_SECRET
 }

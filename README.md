@@ -38,4 +38,12 @@ npm run admin -- quarantine
 npm run admin -- release <id>
 npm run admin -- allow someone@example.com "note"
 npm run admin -- allowlist
+npm run admin -- connections   # signed-in MCP clients
+npm run admin -- revoke-all    # kill switch: sign out every MCP client
 ```
+
+## Security
+- Only the GitHub account `OWNER_GITHUB_ID` (in `wrangler.jsonc`) can sign in; `/mcp` also re-checks it on every request.
+- Read-only scope `mail:read`, quarantine never reachable from MCP.
+- Access tokens 1 h; refresh tokens expire after 14 days unused or 30 days total.
+- Per-IP rate limits (`AUTH_LIMITER`, `API_LIMITER`); login attempts, refused tokens and tool calls (name only) go to Workers Logs.

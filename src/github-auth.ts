@@ -116,6 +116,7 @@ async function callback(req: Request, env: Env): Promise<Response> {
     return new Response(null, { status: 302, headers });
   }
 
+  console.log(JSON.stringify({ event: "login_ok", login: user.login, ip: req.headers.get("CF-Connecting-IP") }));
   const props: AuthProps = { githubId: String(user.id), login: user.login ?? "" };
   const { redirectTo } = await oauth.completeAuthorization({
     request: original,
