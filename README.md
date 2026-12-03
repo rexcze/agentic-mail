@@ -12,6 +12,19 @@ to the owner's Gmail. See [docs/plans/agent-mail.md](docs/plans/agent-mail.md) f
 Only mail from allowlisted senders that passes Cloudflare's DMARC check is visible. Everything
 else is quarantined and never reachable through MCP.
 
+## Run your own
+This repo is configured for one deployment (the author's). To run your own copy:
+1. Fork it, then create the resources: `npx wrangler d1 create agent-mail`, `npx wrangler kv namespace create agent-mail-blobs`,
+   `npx wrangler kv namespace create agent-mail-oauth`, and put the returned ids into `wrangler.jsonc`.
+2. In `wrangler.jsonc` set `MAILBOX_ADDRESS`, `PUBLIC_URL`, the `routes` custom domain and `OWNER_GITHUB_ID`
+   (your numeric GitHub user id, `gh api user --jq .id`). Remove or change the `ratelimits` namespace ids if they clash.
+3. Create a GitHub OAuth App with callback `<PUBLIC_URL>/callback`; put its client id in `GITHUB_CLIENT_ID` and set the secret:
+   `npx wrangler secret put GITHUB_CLIENT_SECRET`.
+4. Enable Cloudflare Email Routing for your (sub)domain and route the mailbox address to the `agent-mail` Worker.
+5. `npm run migrate`, `npm run deploy`, then allow yourself: `npm run admin -- allow you@example.com owner`.
+   Until the allowlist has a row, every message is quarantined.
+6. Optional but recommended: a zone WAF rule that blocks every path except the ones listed under Security.
+
 ## Connect
 - Claude Desktop / claude.ai: Settings → Connectors → Add custom connector → `https://mcp.ai.jakubbittner.cz/mcp`
 - Claude Code: `claude mcp add --transport http agent-mail https://mcp.ai.jakubbittner.cz/mcp`
@@ -54,3 +67,6 @@ npm run admin -- revoke-all    # kill switch: sign out every MCP client
 - Served only on `mcp.ai.jakubbittner.cz` (workers.dev off). A zone WAF custom rule blocks every path except
   `/mcp`, `/authorize`, `/callback`, `/oauth/token`, `/oauth/register` and `/.well-known/oauth-*`.
 - Per-IP rate limits (`AUTH_LIMITER`, `API_LIMITER`); login attempts, refused tokens and tool calls (name only) go to Workers Logs.
+
+## License
+[MIT](LICENSE)

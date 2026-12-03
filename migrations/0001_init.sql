@@ -47,4 +47,4 @@ CREATE TABLE allowlist (
   note      TEXT,
   added_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
-INSERT INTO allowlist (pattern, note) VALUES ('rexcze@gmail.com', 'owner');
+-- No seed row: add yourself after deploying with `npm run admin -- allow you@example.com owner`.
