@@ -36,9 +36,15 @@ export async function handleEmail(message: ForwardableEmailMessage, env: Env): P
   const allowRows = await env.DB.prepare("SELECT pattern FROM allowlist").all<{ pattern: string }>();
   const allowlist = allowRows.results.map((r) => r.pattern);
 
+  // The table comes from migration 0003; tolerate its absence so mail is never lost before it is applied.
+  const forwarders = await env.DB.prepare("SELECT pattern FROM trusted_forwarders")
+    .all<{ pattern: string }>()
+    .then((r) => r.results.map((x) => x.pattern))
+    .catch(() => [] as string[]);
+
   const fromAddress = parsed?.from?.address;
   const verdict = parsed
-    ? classify({ fromAddress, envelopeFrom: message.from, auth, allowlist })
+    ? classify({ fromAddress, envelopeFrom: message.from, auth, allowlist, forwarders })
     : { folder: "quarantine" as const, reason: "message could not be parsed" };
 
   let text = parsed?.text?.trim() || (parsed?.html ? htmlToText(parsed.html) : "");

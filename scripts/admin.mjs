@@ -10,6 +10,9 @@
 //   npm run admin -- allow <address|@domain> [note]
 //   npm run admin -- disallow <address|@domain>
 //   npm run admin -- allowlist             show the allowlist
+//   npm run admin -- trust-forwarder <address> [note]   mail auto-forwarded by this mailbox's own forwarding (Gmail filter) skips the allowlist
+//   npm run admin -- untrust-forwarder <address>
+//   npm run admin -- forwarders            show trusted forwarders
 //   npm run admin -- connections           list signed-in MCP connections (OAuth grants)
 //   npm run admin -- revoke-all            sign out every MCP client at once (kill switch)
 //   Add --local to any command to use the local wrangler dev database instead.
@@ -107,6 +110,23 @@ switch (cmd) {
   case "allowlist":
     console.table(sql("SELECT pattern, note, added_at FROM allowlist ORDER BY pattern"));
     break;
+  case "trust-forwarder": {
+    const p = (arg ?? "").toLowerCase();
+    if (!PATTERN.test(p) || p.startsWith("@")) fail("usage: trust-forwarder <user@example.com> [note] (exact address, no domains)");
+    sql(`INSERT OR REPLACE INTO trusted_forwarders (pattern, note) VALUES (${q(p)}, ${q(rest.join(" "))})`);
+    console.log("trusted forwarder", p);
+    break;
+  }
+  case "untrust-forwarder": {
+    const p = (arg ?? "").toLowerCase();
+    if (!PATTERN.test(p)) fail("usage: untrust-forwarder <user@example.com>");
+    sql(`DELETE FROM trusted_forwarders WHERE pattern=${q(p)}`);
+    console.log("removed", p);
+    break;
+  }
+  case "forwarders":
+    console.table(sql("SELECT pattern, note, added_at FROM trusted_forwarders ORDER BY pattern"));
+    break;
   case "connections": {
     const grants = kvKeys("grant:");
     console.log(grants.length ? grants.join("\n") : "no active connections");
@@ -131,6 +151,6 @@ switch (cmd) {
   }
   default:
     fail(
-      "commands: quarantine | release <id> | archived | unarchive <id> | delete <id> | allow <pattern> [note] | disallow <pattern> | allowlist | connections | revoke-all"
+      "commands: quarantine | release <id> | archived | unarchive <id> | delete <id> | allow <pattern> [note] | disallow <pattern> | allowlist | trust-forwarder <address> [note] | untrust-forwarder <address> | forwarders | connections | revoke-all"
     );
 }

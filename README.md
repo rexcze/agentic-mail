@@ -13,6 +13,7 @@ internet can write to it, so the mailbox itself becomes an attack surface.
 A dedicated address (for example `agent@ai.example.com`) on a domain you control. Incoming mail is classified when it arrives:
 
 - From an **allowlisted sender and authenticated (DMARC pass)** → `inbox`, visible to the agent.
+- Relayed by a **trusted forwarder** (your own mailbox's auto-forwarding, see below) → `inbox`, whatever the original sender.
 - Anything else → `quarantine`, which the agent can never reach. Only the owner can review or release it.
 
 The agent talks to the mailbox over MCP and signs in through GitHub OAuth. Only the owner's GitHub account is accepted.
@@ -20,6 +21,7 @@ The agent talks to the mailbox over MCP and signs in through GitHub OAuth. Only 
 ## What you get
 - **Isolation:** the agent sees only the mail you allowed, not your personal mailbox.
 - **Spoof resistance:** inbox requires an allowlisted `From`, a DMARC pass verified by Cloudflare, and a matching envelope sender domain.
+- **Auto-forwarding without per-sender allowlisting:** mark your own Gmail address as a trusted forwarder and everything its filters forward lands in the inbox.
 - **Prompt-injection hygiene:** every piece of email content is wrapped in `<untrusted-email-content>` and flagged as untrusted for the model.
 - **Minimal agent powers:** read, fetch attachments, archive. No send, no delete, no unarchive (these stay with the owner's admin CLI).
 - **Cheap to run:** fits the Cloudflare Workers Free plan. No servers, no R2 needed.
@@ -39,6 +41,22 @@ The agent talks to the mailbox over MCP and signs in through GitHub OAuth. Only 
 - **Prompt injection is mitigated, not eliminated.** Allowlisted senders can still send text that tries to steer the agent.
 - **IP allowlisting is impossible** for hosted clients such as claude.ai, because they call from the provider's servers, so protection
   rests on OAuth, a WAF path rule and rate limits.
+
+## Trusted forwarders
+Gmail filter forwarding keeps the original `From` (for example a LinkedIn alert) and uses an envelope sender like
+`you+caf_=agent=ai.example.com@gmail.com`, so the allowlist alone would quarantine it. A **trusted forwarder** is an exact mailbox
+address (`npm run admin -- trust-forwarder you@gmail.com owner`) whose forwarded mail is accepted regardless of the original sender.
+A message counts as forwarded by it only when all of these hold, read from Cloudflare's own `Authentication-Results` (the first header; later ones are sender-controlled):
+
+1. `spf=pass` for the envelope sender, so the SMTP connection came from the forwarder's mail servers.
+2. The envelope sender is that mailbox's own forwarding address: same domain, local part `you` or `you+…`. Gmail does not let other accounts use it.
+3. `arc=pass`: the ARC chain added by the relaying servers validates.
+4. `dmarc` is not `fail`.
+
+Trade-offs: the forwarder is trusted to forward only what you chose (the filter), so the original `From` is not checked and
+unauthenticated senders (`dmarc=none`) pass if your filter forwards them. Anything your filter matches can carry prompt injection.
+Only exact addresses are accepted, never domains. Forwarders that rewrite the envelope (SRS) are not supported.
+Plain manual forwards from an allowlisted address keep working through the allowlist.
 
 ## How it works
 ```mermaid
@@ -65,7 +83,7 @@ and logs metadata only.
 `/authorize` shows a per-client consent page and then GitHub login; `/callback` admits only `OWNER_GITHUB_ID` and does not store the GitHub token;
 `/mcp` needs a valid access token and re-checks the owner on every request. Every query is hard-coded to `folder = 'inbox'`.
 
-**Storage:** D1 holds `emails`, `attachments` and `allowlist` (see `migrations/`). KV `BLOBS` holds raw messages and attachments, and KV `OAUTH_KV` holds OAuth state (tokens only as hashes).
+**Storage:** D1 holds `emails`, `attachments` and `allowlist` and `trusted_forwarders` (see `migrations/`). KV `BLOBS` holds raw messages and attachments, and KV `OAUTH_KV` holds OAuth state (tokens only as hashes).
 
 **Cron** (daily): deletes quarantine older than `QUARANTINE_DAYS` and archived mail older than `ARCHIVE_DAYS` after archiving.
 
@@ -117,6 +135,9 @@ npm run admin -- unarchive <id>
 npm run admin -- delete <id>   # permanent; agent has no delete tool
 npm run admin -- allow someone@example.com "note"
 npm run admin -- allowlist
+npm run admin -- trust-forwarder you@gmail.com "note"   # exact address; needs migration 0003
+npm run admin -- untrust-forwarder you@gmail.com
+npm run admin -- forwarders
 npm run admin -- connections   # signed-in MCP clients
 npm run admin -- revoke-all    # kill switch: sign out every MCP client
 ```
